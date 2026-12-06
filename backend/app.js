@@ -7,9 +7,16 @@ const morgan = require('morgan');
 
 const app = express();
 
+const allowedOrigins = (
+  process.env.CORS_ORIGIN || 'http://localhost:5173'
+)
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || 'http://localhost:5173'
+    origin: allowedOrigins
   })
 );
 app.use(express.json());
