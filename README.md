@@ -1,97 +1,206 @@
-# Data Platform
+# Data Platform — CIS 3339 Group 1
 
-MEVN application for nonprofit organizations and their Community Health Workers. A backend instance serves one organization, using the organization ID in each verified JWT to scope client, event, and service data.
+A full-stack **MEVN** (MongoDB Atlas, Express, Vue 3, Node.js) web application built for nonprofit organizations and Community Health Workers (CHWs) to manage **clients**, **events**, **services**, and **attendance analytics** with organization-scoped multi-tenancy and role-based access control (RBAC).
 
-## Requirements
+This guide is designed to help you get the project running on your machine quickly. The database is hosted on **MongoDB Atlas**, so no local MongoDB installation is required.
 
-- Node.js 22.12 or newer (Vite 8 requirement) and npm
-- MongoDB 6 or newer, local or a dedicated course-project database
-- Git
+---
 
-## Local setup
+## 1. Prerequisites
 
-Copy the example environment files, then replace the backend example's Mongo connection, organization ID, and JWT secret with values for a database dedicated to this project:
+Before running the project, please ensure the following are installed on your machine:
 
-```powershell
-Copy-Item backend\.env.example backend\.env
-Copy-Item frontend\.env.example frontend\.env
-```
+| Software | Minimum Version | Check Command |
+| :--- | :--- | :--- |
+| **Node.js** | `22.12+` *(required by Vite 8)* | `node -v` |
+| **npm** | `10+` *(bundled with Node.js)* | `npm -v` |
 
-`backend/.env`:
+> **Database:** Hosted on **MongoDB Atlas** (an active internet connection is required to connect to the cluster).
 
-| Variable | Purpose |
-|---|---|
-| `MONGO_URL` | MongoDB connection string for the dedicated project database |
-| `PORT` | Backend HTTP port (3000 by default) |
-| `ORG_ID` | 24-character ObjectId for this deployment's organization |
-| `JWT_SECRET` | Project-only secret used to sign access tokens; use at least 32 characters |
-| `CORS_ORIGIN` | Exact frontend origin permitted by the API |
-| `SEED_VIEWER_USERNAME` / `SEED_VIEWER_PASSWORD` | Credentials for the viewer seed account |
-| `SEED_EDITOR_USERNAME` / `SEED_EDITOR_PASSWORD` | Credentials for the editor seed account |
-| `ORG_NAME` | Optional name shown in the application |
+---
 
-`frontend/.env`:
+## 2. Quick Start (TL;DR)
 
-| Variable | Purpose |
-|---|---|
-| `VITE_ROOT_API` | Backend API URL embedded in a Vite build; overridden by `frontend/public/config.js` at runtime |
+The included `.env` files are already configured to connect to MongoDB Atlas. Open two terminals in the project root directory: THE ENVS ARE SENT SEPERATLEY IN THE SUBMISSION IN CANVAS, REPLACE THE EXAMPLES WITH THEM ACCORDINGLY
 
-Install dependencies and initialize the database:
-
-```powershell
+```bash
+# Terminal 1 — Backend
 cd backend
 npm install
-npm run db:init
 npm start
-```
 
-In another terminal:
-
-```powershell
+# Terminal 2 — Frontend
 cd frontend
 npm install
-npm run dev
-```
-
-The database initializer validates its configuration before connecting, hashes both passwords with bcrypt, creates the organization, demo accounts, and linked sample client/service/event/registration records, and can be safely rerun. It does not delete existing data. The default demo logins are `user` / `user` (viewer) and `admin` / `admin` (editor). Change these passwords before exposing the app outside a local course environment.
-
-The example Mongo URL targets `mongodb://127.0.0.1:27017/cis3339`; MongoDB must be running locally for that example to work. A hosted database must be configured by the project team. Do not put personal, production, or shared credentials in this repository. Local `.env` files are ignored by Git; submit project-provided grading credentials through the instructor-approved secure process.
-
-## API and authorization
-
-- `GET /health` reports API and MongoDB connection state without authentication.
-- Login returns an expiring JWT with the user's role and `orgId`.
-- Client, event, and service reads require authentication. Every query is scoped to the JWT's organization.
-- All create, update, delete, register, and deregister operations require the editor role on the server.
-- CORS allows only the configured `CORS_ORIGIN`.
-- Registration is idempotent and verifies that both records belong to the authenticated organization.
-- Errors use `{ "error": "Human readable message" }`.
-
-## Build and verification
-
-```powershell
-cd frontend
-npm run lint
-npm run build
 npm run serve
 ```
 
-`npm run serve` runs Vite Preview (default `http://localhost:4173`) against `frontend/dist`. Vite's history fallback and the included Netlify `public/_redirects` rule support refreshing nested SPA routes. No automated test suites are currently included; verify the viewer/editor, registration, and tenant-isolation workflows against a non-production test database before grading.
+Then open **`http://localhost:4173`** in your browser and log in with:
+- **Editor (Full Access):** `admin` / `admin`
+- **Viewer (Read-Only):** `user` / `user`
 
-## Static deployment
+*(If the database needs to be seeded or reset with the demo accounts and sample data, run `npm run db:init` inside `backend/` before `npm start`.)*
 
-Build the frontend with the correct API URL:
+---
 
-```powershell
-cd frontend
-$env:VITE_ROOT_API = "https://your-api-host.example"
-npm run build
+## 3. Step-by-Step Setup
+
+### Step 1: Verify Environment Configuration
+
+This repository includes pre-configured `.env` files (along with `.env.example` templates) in both `backend/` and `frontend/`.
+
+#### `backend/.env`
+The backend validates these variables at startup and will exit with an error if any are missing or invalid:
+
+| Variable | Required | Description / Format |
+| :--- | :---: | :--- |
+| `MONGO_URL` | Yes | MongoDB Atlas connection string (`mongodb+srv://...`) |
+| `ORG_ID` | Yes | **Must be a valid 24-character hex MongoDB ObjectId** |
+| `JWT_SECRET` | Yes | **Must be at least 32 characters long** |
+| `PORT` | No | Backend HTTP port (defaults to `3000`) |
+| `CORS_ORIGIN` | No | Comma-separated list of allowed frontend origins (defaults to `http://localhost:5173,http://localhost:4173`) |
+| `ORG_NAME` | No | Organization name used by `db:init` |
+| `SEED_VIEWER_USERNAME` | Seed | Username for the seeded viewer account (`user`) |
+| `SEED_VIEWER_PASSWORD` | Seed | Password for the seeded viewer account (`user`) |
+| `SEED_EDITOR_USERNAME` | Seed | Username for the seeded editor account (`admin`) |
+| `SEED_EDITOR_PASSWORD` | Seed | Password for the seeded editor account (`admin`) |
+
+#### `frontend/.env`
+
+| Variable | Required | Example Value | Notes |
+| :--- | :---: | :--- | :--- |
+| `VITE_ROOT_API` | Yes | `http://localhost:3000` | Must match the backend URL and port |
+
+---
+
+### Step 2: Install Dependencies & Start the Backend
+
+Open **Terminal 1** in the project root directory:
+
+```bash
+cd backend
+npm install
 ```
 
-Alternatively, deploy `frontend/dist` and set `window.__APP_CONFIG__.apiUrl` in its `config.js` to the backend URL; this is runtime configuration and avoids rebuilding when only the API hostname changes. Configure the static host to serve `index.html` for unknown paths (Netlify uses the included `_redirects` file; other hosts need the equivalent SPA rewrite). Set backend `CORS_ORIGIN` to the exact deployed frontend origin, restart the backend, and ensure the backend URL uses HTTPS when the site uses HTTPS. The production demonstration should use the built `dist` output served by `npm run serve` or the deployed static host, not Vite's development server.
+*(Optional — only needed if the Atlas database is empty)* Seed the database with the organization, demo accounts, and sample records:
 
-## Known limitations and submission notes
+```bash
+npm run db:init
+```
 
-- This repository does not include course-provided MongoDB credentials, a deployed service, or the Sprint 1/3 Canvas PDF/video deliverables. Those require the team and instructor's secure course environment.
-- Demo passwords are intentionally simple for grading only. Do not reuse them or expose the demo accounts on a public production deployment.
-- Automated regression tests and an end-to-end browser demonstration remain to be added/run by the team.
+> **Note:** `npm run db:init` is **idempotent** and safe to run without wiping existing data.
+
+Start the backend server:
+
+```bash
+npm start
+```
+
+#### Verify the Backend & Atlas Connection
+Open `http://localhost:3000/health` in your browser (or run `curl http://localhost:3000/health`). You should see:
+
+```json
+{ "status": "ok", "db": "connected" }
+```
+
+---
+
+### Step 3: Install Dependencies & Start the Frontend
+
+Open **Terminal 2** in the project root directory (keep Terminal 1 running):
+
+```bash
+cd frontend
+npm install
+npm run serve
+```
+
+Vite will start the development server at **`http://localhost:5173`**. Open that URL in your browser.
+
+---
+
+## 4. Demo Accounts & Feature Verification Walkthrough
+
+### Demo Credentials
+
+| Role | Username | Password | Capabilities |
+| :--- | :--- | :--- | :--- |
+| **Editor** | `admin` | `admin` | Full CRUD on clients, events, and services; register/deregister event attendees; view dashboard |
+| **Viewer** | `user` | `user` | Read-only access to dashboard, client/event/service lists, and detail pages |
+
+### Suggested Grading / Testing Checklist
+
+1. **Authentication & Session Persistence**
+   - Attempt to visit `http://localhost:5173/` while logged out → redirects to `/login`.
+   - Log in as `user` / `user`, refresh the browser → session persists via `localStorage` + `GET /users/session`.
+2. **Dashboard & Visualizations (`/`)**
+   - Verify the **Event Attendance Bar Chart** (events from the past 2 months) and **Clients by ZIP Code Donut Chart** render with data from Atlas.
+   - Verify the summary data tables populate correctly.
+3. **Viewer Role Restrictions (`user` / `user`)**
+   - Confirm you can search and view Clients (`/findclient`), Events (`/findevents`), and Services (`/findservice`).
+   - Attempt to navigate directly to `/clientform`, `/eventform`, or `/serviceform` → router guard redirects back to `/`.
+4. **Editor Role Capabilities (`admin` / `admin`)**
+   - Log out and log back in as `admin` / `admin`.
+   - **Clients:** Create a new client (`/clientform`), search for them (`/findclient`), and edit their details (`/clientdetails/:id`).
+   - **Services:** Create a new service (`/serviceform`), search for it (`/findservice`), and update it.
+   - **Events & Attendance:** Create an event (`/eventform`) linked to a service, then register and deregister a client on the event/client details page.
+5. **Referential Integrity Protection (`409 Conflict`)**
+   - Try deleting a **client** who is currently registered for an event → blocked with an error message.
+   - Try deleting an **event** that has registered attendees → blocked.
+   - Try deleting a **service** currently linked to an event → blocked.
+
+---
+
+## 5. Project Structure & Scripts Reference
+
+```text
+Cis-3339-project-Group-1-main/
+├── backend/
+│   ├── auth/                # JWT verification (requireAuth), role checks (requireRole), tenant scoping
+│   ├── models/models.js     # Mongoose schemas: org, users, clients, events, services
+│   ├── routes/              # REST endpoints: clients, events, services, org, users
+│   ├── scripts/db-init.js   # Idempotent database seeder
+│   └── app.js               # Express entry point & startup validation
+└── frontend/
+    ├── public/              # _redirects (SPA fallback) & config.js (runtime API override)
+    └── src/
+        ├── api/api.js       # Axios HTTP client with Bearer token headers
+        ├── components/      # DataTable.vue, barChart.vue, donutZipChart.vue
+        ├── router/index.js  # Vue Router definitions & auth/role navigation guards
+        ├── store/           # Pinia store (loggedInUser.js)
+        └── views/           # Dashboard, Login, and CRUD views for Clients, Events, Services
+```
+
+### Available npm Scripts
+
+- **Backend (`cd backend`)**
+  - `npm start` — Run Express server (`node app.js`)
+  - `npm run db:init` — Seed database (`node scripts/db-init.js`)
+  - `npm run lint` — Run ESLint + Prettier checks
+- **Frontend (`cd frontend`)**
+  - `npm run dev` — Start Vite dev server on port `5173`
+  - `npm run build` — Build production bundle to `frontend/dist`
+  - `npm run serve` — Preview production build on port `4173`
+  - `npm run lint` — Run ESLint + Prettier checks
+
+---
+
+## 6. Troubleshooting
+
+- **`MongoServerSelectionError` / Cannot connect to MongoDB Atlas**
+  - Verify your machine has an active internet connection and that a campus/corporate firewall or VPN is not blocking outbound MongoDB Atlas traffic (port `27017` / DNS SRV lookups).
+  - If the Atlas cluster restricts IP access, ensure your current IP address (or `0.0.0.0/0`) is allowed under **Network Access** in MongoDB Atlas.
+- **Backend exits immediately mentioning `JWT_SECRET` or `ORG_ID`**
+  - Check `backend/.env`: `JWT_SECRET` must be at least **32 characters**, and `ORG_ID` must be a valid **24-character hexadecimal** string.
+- **Port `3000` or `5173` already in use (`EADDRINUSE`)**
+  - Stop the conflicting process, or change `PORT` in `backend/.env` and update `VITE_ROOT_API` in `frontend/.env` to match.
+- **CORS errors in the browser console**
+  - If Vite launches on a different port (e.g., `5174`), add that exact origin to `CORS_ORIGIN` in `backend/.env` and restart the backend server.
+- **Vite fails to start with a Node version error**
+  - Vite 8 requires **Node.js `22.12+`**. Check `node -v` and switch versions using `nvm use 22` (or install Node 22 LTS).
+
+---
+
+## 7. Contributors
+
+- **CIS 3339 — Group 1** *Enat Woldegebriel, Alex Ayala, Huy Quy, and Kaylen Harding*
