@@ -44,7 +44,9 @@ app.use((error, req, res, next) => {
       ? 400
       : 500);
   let message = 'An unexpected server error occurred';
-  if (error.statusCode) {
+  if (status >= 500) {
+  message = 'An unexpected server error occurred';
+} else if (error.statusCode) {
     message = error.message || 'Invalid request';
   } else if (error.name === 'ValidationError') {
     message = 'Request validation failed';

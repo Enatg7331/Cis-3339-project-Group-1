@@ -158,7 +158,7 @@ async function initialize() {
     { $addToSet: { attendees: sampleIds[0].clientId } }
   );
   await Promise.all([
-    orgs.collection.createIndex({ _id: 1 }, { unique: true }),
+    
     users.collection.createIndex({ username: 1, org: 1 }, { unique: true }),
     clients.collection.createIndex({ orgs: 1 }),
     events.collection.createIndex({ org: 1 }),
